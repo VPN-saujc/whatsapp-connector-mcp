@@ -1,17 +1,39 @@
-name: Restore executable privacy hook
-on: [push, workflow_dispatch]
+name: Synthetic tests and publication checks
+on: [push, pull_request, workflow_dispatch]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  restore-hook:
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          persist-credentials: true
-      - name: Restore executable privacy hook
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Scan public files and complete Git history
         run: |
-          git update-index --chmod=+x .githooks/pre-commit
-          git -c user.name=VPN-saujc -c user.email=182581759+VPN-saujc@users.noreply.github.com commit -m "Restore executable privacy hook"
-          git push origin HEAD:main
+          python scripts/check_public.py --tracked
+          python scripts/install_gitleaks.py "$RUNNER_TEMP/scanner"
+          "$RUNNER_TEMP/scanner/gitleaks" git --log-opts=--all --redact --no-banner .
+      - name: Install isolated test dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          npm ci --ignore-scripts --prefix connector
+          python -m pip install -r mcp/requirements.lock -r connector/requirements.lock
+          python -m pip install pip-audit
+      - name: Synthetic regression suites
+        run: python scripts/test.py
+      - name: Known dependency advisories
+        run: |
+          npm audit --prefix connector
+          pip-audit --no-deps --disable-pip -r mcp/requirements.lock -r connector/requirements.lock
