@@ -1,0 +1,2 @@
+# Optional document text extraction. Transcription is a separate optional worker.
+pypdf==7.3.1
