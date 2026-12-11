@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+python3 scripts/check_public.py --staged
+command -v gitleaks >/dev/null 2>&1 || { echo 'Install Gitleaks before committing.'; exit 1; }
+gitleaks git --pre-commit --staged --redact --no-banner .
