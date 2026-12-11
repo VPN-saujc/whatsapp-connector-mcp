@@ -1,0 +1,43 @@
+<!doctype html>
+
+<html lang="es">
+
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#103e37"><title>WhatsApp · WhatsApp Connector</title><link rel="stylesheet" href="/style.css"></head>
+
+<body>
+
+<header><a class="brand" href="/" aria-label="WhatsApp Connector, inicio"><span class="logo">S</span><span>WhatsApp Connector <small>Tu asistente personal</small></span></a><span class="private">● Acceso privado</span></header>
+
+<main>
+
+<section class="intro"><p class="eyebrow">TUS CONVERSACIONES, A MANO</p><h1>Tu WhatsApp.<br><span>Conectado a vos.</span></h1><p>Un lugar para conectar tu cuenta y mantener tus conversaciones disponibles para consultar.</p></section>
+
+<section id="login" class="card login" hidden><p class="eyebrow">BIENVENIDO, USUARIO</p><h2>Abrí tu panel</h2><p>Ingresá la clave privada del panel.</p><form id="loginForm"><label for="key">Clave de acceso</label><input id="key" type="password" autocomplete="current-password" required><button type="submit">Entrar al panel <span>→</span></button></form></section>
+
+<div id="dashboard" hidden>
+
+<div class="grid">
+
+<section class="card connection"><div class="card-heading"><h2>Conexión de WhatsApp</h2><span id="badge" class="badge">Comprobando</span></div><p id="statusText" class="description" role="status" aria-live="polite">Estamos comprobando tu conexión.</p>
+
+<div class="qr-area"><img id="qr" width="280" height="280" alt="Código QR para vincular tu WhatsApp" hidden><div id="placeholder"><div id="stateIcon" class="state-icon">↗</div><h3 id="stateTitle">Conectá tu cuenta</h3><p id="stateDetail">El código QR aparecerá aquí.</p></div></div>
+
+<p id="qrHint" class="qr-hint" hidden>El código se actualiza automáticamente. Escaneá el que ves en pantalla.</p>
+
+<button id="connect" type="button">Conectar WhatsApp <span>→</span></button><button id="requestQr" type="button" class="text-button">Solicitar nuevo QR</button><p class="footnote">Si la sesión sigue válida, la recuperaremos sin pedirte escanear. Podés cerrar esta página; el servicio sigue funcionando.</p></section>
+
+<aside class="card steps"><p class="eyebrow">DESDE TU TELÉFONO</p><h2>Conectate en un minuto</h2><ol><li><span>1</span><div><strong>Abrí WhatsApp</strong><p>Usá el teléfono donde tenés tu cuenta personal.</p></div></li><li><span>2</span><div><strong>Dispositivos vinculados</strong><p>Buscalo en Configuración o en el menú de tres puntos.</p></div></li><li><span>3</span><div><strong>Vincular un dispositivo</strong><p>Apuntá la cámara al código QR de esta página.</p></div></li></ol><div class="note"><strong>¿Se desconectó?</strong><p>Intentaremos recuperar la conexión. Si WhatsApp pide volver a vincular, aparecerá un QR nuevo en este mismo lugar.</p></div><p class="small">En WhatsApp, esta conexión aparece como <strong>WhatsApp Connector</strong>. Podés revocarla desde Dispositivos vinculados.</p></aside>
+
+</div>
+
+<section class="stats" aria-label="Estado del archivo"><div><span>CONVERSACIONES</span><strong id="chats">—</strong></div><div><span>MENSAJES GUARDADOS</span><strong id="messages">—</strong></div><div><span>ÚLTIMO MENSAJE GUARDADO</span><strong id="lastMessage" class="date">—</strong></div></section>
+
+<section class="card archive"><div class="card-heading"><h2>Tu archivo de conversaciones</h2><span class="badge neutral">Solo lectura</span></div><p id="coverage">Al conectar, guardaremos los mensajes nuevos y hasta 500 mensajes disponibles por conversación. Esto no equivale a todo tu historial.</p><p class="small">Buscá mensajes, pies de foto y transcripciones guardadas. Podés abrir imágenes y escuchar o transcribir audios a pedido; algunos adjuntos antiguos pueden haber vencido.</p><form id="searchForm" class="search"><label class="sr-only" for="query">Buscar mensajes</label><input id="query" type="search" placeholder="Buscá una palabra o frase…" minlength="2" maxlength="200" required><button>Buscar</button></form><p id="searchStatus" role="status"></p><div id="results"></div></section>
+
+<section class="card archive media-section"><h2>Audios e imágenes</h2><p>Los archivos se guardan al abrirlos. Transcribimos un audio a la vez, de hasta 15 minutos y 20 MB. Las transcripciones son automáticas y pueden contener errores. Para interpretar una imagen, preguntale a Codex por la conversación y la fecha.</p><div class="note"><strong>Referencias duraderas, originales por 90 días</strong><p>Los originales sin consultar durante 90 días se retiran automáticamente si conservamos su transcripción o una vista reducida. El chat, la fecha y las referencias siguen disponibles. Marcá «Conservar original» para proteger lo importante. Las vistas reducidas pueden perder detalles; recuperar un original vencido depende de WhatsApp.</p><button id="retentionPreview" type="button">Revisar almacenamiento y limpieza</button><p id="retentionStatus" role="status"></p></div><div class="media-controls"><label for="attachmentType">Mostrar</label><select id="attachmentType"><option value="">Audios e imágenes</option><option value="audio">Audios</option><option value="image">Imágenes</option></select><button id="loadAttachments" type="button">Ver adjuntos</button></div><p id="attachmentStatus" role="status"></p><div id="attachmentResults"></div><button id="moreAttachments" type="button" hidden>Ver más</button></section><footer><span>Tu sesión se guarda en tu servidor. Este panel no envía mensajes.</span><button id="logout" class="text-button">Salir del panel</button></footer>
+
+</div>
+
+<p id="error" class="error" role="alert" hidden></p>
+
+</main><script defer src="/app.js"></script></body></html>
