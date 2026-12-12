@@ -2,7 +2,9 @@
 
 Use Linux and a new private directory owned by the service user. The commands below
 are examples, not production deployment scripts. No service is enabled automatically.
-The repository is independent of any existing installation.
+The repository is independent of any existing installation. If this is a fresh
+checkout, first reproduce the synthetic install and tests in
+[INSTALL.md](INSTALL.md); the steps below assume that venv and those tests pass.
 
 ## Personal connector
 

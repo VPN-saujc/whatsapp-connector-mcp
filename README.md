@@ -79,6 +79,9 @@ tests below. See [validation evidence and remaining limits](docs/VALIDATION.md).
 Supported target: Linux (also WSL2), Node.js 22.12+, Python 3.12 and ffmpeg with libopus.
 Native Windows is not a supported server target (Unix permissions, SQLite, resource
 limits and the optional SSH worker are used). Start with a fresh test account.
+For a first installation from an empty checkout — prerequisites, setup commands,
+common errors and a recorded verification run — follow the
+[fresh Linux installation guide](docs/INSTALL.md) before [server setup](docs/SETUP.md).
 
 ```sh
 python3 -m venv .venv
