@@ -69,6 +69,7 @@ connector/transcribe-worker.py
 docs/ARCHITECTURE.md
 docs/CHATGPT.md
 docs/CLAUDE.md
+docs/INSTALL.md
 docs/PUBLICATION.md
 docs/SETUP.md
 docs/VALIDATION.md
