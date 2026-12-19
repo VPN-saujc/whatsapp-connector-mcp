@@ -6,6 +6,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import sys
 from typing import Annotated
 import urllib.request
 
@@ -228,7 +229,7 @@ class Backend:
             raise ValueError('Invalid limit or time window')
         if self.lock.locked():
             return {'error': 'query_busy', 'live': False, 'retry': 'Wait for the current query'}
-        argv = ['/usr/bin/python3', self.cli, command]
+        argv = [sys.executable, self.cli, command]
         if value is not None:
             argv.append(safe_value(value))
         argv += ['--limit', str(limit), '--hours', str(hours)]

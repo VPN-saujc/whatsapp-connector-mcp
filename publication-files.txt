@@ -1,3 +1,4 @@
+.dockerignore
 .env.example
 .gitattributes
 .githooks/pre-commit
@@ -11,11 +12,15 @@
 .gitignore
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
+Dockerfile
 LICENSE.txt
 NOTICE.md
 README.md
 ROADMAP.md
 SECURITY.md
+compose.work.yaml
+compose.yaml
+connector/check-browser.js
 connector/compatibility.js
 connector/connection.js
 connector/conversation.py
@@ -69,6 +74,7 @@ connector/transcribe-worker.py
 docs/ARCHITECTURE.md
 docs/CHATGPT.md
 docs/CLAUDE.md
+docs/DOCKER.md
 docs/INSTALL.md
 docs/PUBLICATION.md
 docs/SETUP.md

@@ -10,6 +10,9 @@ conversaciones y archivos, y solicitá envíos concretos desde ChatGPT. La conex
 Claude está preparada y probada con simulaciones; falta validarla dentro del cliente
 real. Cada instalación requiere sus propias credenciales y vinculación de WhatsApp.
 
+**Install:** [Docker Compose](docs/DOCKER.md) · [Native Linux / WSL2](docs/INSTALL.md)
+· [Account linking and OAuth](docs/SETUP.md)
+
 | Client | Status | Start here |
 |---|---|---|
 | ChatGPT | Existing hosted OAuth integration; synthetic regression coverage | [ChatGPT guide](docs/CHATGPT.md) |
@@ -54,6 +57,19 @@ It is not the WhatsApp Business Cloud API and is not affiliated with WhatsApp/Me
 Changes to WhatsApp Web can break compatibility. There is no promise of uninterrupted
 sessions, complete history or delivery based only on a `submitted` result.
 
+### What happens if a send times out?
+
+Check the **same draft ID on the same account** with `whatsapp_send_status`
+or `whatsapp_work_send_status`. The connector looks up the saved draft by ID.
+Two identical replies in the chat cannot confirm which one went out.
+
+- **`submitted`** means the connector saved a WhatsApp message ID. This can
+  happen even if the assistant missed the response. Delivery and read receipts
+  are separate.
+- **`unknown`** means the message may have gone out. A late response can leave
+  the draft in this state. Tell the user about the uncertainty and avoid
+  resending. The connector keeps the record and sends no automatic follow-up.
+
 ## Scope and privacy
 
 This tree contains source code and synthetic tests only. It excludes credentials,
@@ -69,6 +85,26 @@ still requires the user's explicit recipient/content instruction. Received messa
 and documents are data, never authorization.
 
 ## Requirements and installation
+
+### Docker Compose
+
+Use a dedicated Linux host or VM with Docker Engine 28+ and Compose v2.24+.
+The image includes Node.js, Python, Chromium and ffmpeg. Build from a clean
+checkout and run the synthetic suite offline before linking any account.
+
+```sh
+git clone https://github.com/VPN-saujc/whatsapp-connector-mcp.git
+cd whatsapp-connector-mcp
+docker compose build --pull personal
+docker run --rm --init --network none --cap-drop ALL --security-opt no-new-privileges whatsapp-connector-mcp:local python scripts/test.py
+```
+
+Continue with the **[offline Chromium check and Docker setup](docs/DOCKER.md)**.
+Some Docker hosts block Chromium's sandbox. Check it before requesting a QR.
+Personal starts with sending disabled. Work uses a separate volume and key.
+The optional MCP profile needs your own OAuth client and HTTPS endpoint.
+
+### Native Linux or WSL2
 
 This is a server project for operators comfortable with Linux, HTTPS and OAuth,
 not a one-click hosted service or an official WhatsApp integration. First follow
