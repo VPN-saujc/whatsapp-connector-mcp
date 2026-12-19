@@ -277,7 +277,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 r=await c.post('/whatsapp',headers={'Accept':'application/json, text/event-stream','Authorization':'Bearer owner'},
                     json={'jsonrpc':'2.0','id':1,'method':'tools/list','params':{}})
                 names={t['name'] for t in r.json()['result']['tools']}
-                self.assertEqual(len(names),24)
+                self.assertEqual(len(names),25)
                 self.assertIn('whatsapp_transfer_file',names)
 
     def test_exact_provider_url_allowlist(self):

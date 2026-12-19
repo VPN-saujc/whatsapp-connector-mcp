@@ -54,7 +54,9 @@ function createApp({ connection, store, media, outbound, key, host, port }) {
     if (!token || (sessions.get(token) || temporarySessions.get(token) || 0) <= Date.now()) return res.status(401).json({ error: 'Ingresá tu clave para abrir el panel.' });
     next();
   });
-  app.get('/api/status', (_req, res) => res.json(connection.snapshot()));
+  app.get('/api/status', (_req, res) => res.json({
+    ...connection.snapshot(), account_id:outbound?.actor, ...outbound?.pending?.()
+  }));
   app.get('/api/health', async (_req, res) => {
     const health = await require('./health').probe(connection);
     res.json({ ...health, memory: process.memoryUsage(),
@@ -73,9 +75,11 @@ function createApp({ connection, store, media, outbound, key, host, port }) {
       if (req.params.action === 'prepare') return res.json(await outbound.prepare(b.recipient,b.text));
       if (req.params.action === 'send') return res.json(await outbound.send(b.draft_id,b.explicit_user_request,b.user_instruction));
       if (req.params.action === 'status') return res.json(outbound.get(b.draft_id));
+      if (req.params.action === 'review') return res.json(outbound.review(
+        b.draft_id,b.action,b.explicit_user_request,b.user_instruction));
       return res.status(404).json({error:'unknown_action'});
     } catch (error) {
-      const codes = [...require('./resolve-recipient').ERRORS,'invalid_draft','draft_not_found','individual_phone_id_required','not_connected',
+      const codes = [...require('./resolve-recipient').ERRORS,'invalid_draft','draft_not_found','review_state_mismatch','individual_phone_id_required','not_connected',
         'saved_individual_contact_required','recipient_mismatch','connection_changed','invalid_text','explicit_user_instruction_required','read_only_mode','draft_permission_revoked',...require('./outbound-media').ERRORS,...require('./outbound-recipient').ERRORS];
       res.status(error.message === 'read_only_mode' ? 403 : 400).json({error:codes.includes(error.message) ? error.message : 'outbound_unavailable'});
     }

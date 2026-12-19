@@ -19,14 +19,70 @@ class Outbound {
       CREATE INDEX IF NOT EXISTS outbound_fingerprint ON outbound(fingerprint,created);`);
     if (!this.db.prepare('PRAGMA table_info(outbound)').all().some(column=>column.name==='permission_revision'))
       this.db.exec('ALTER TABLE outbound ADD COLUMN permission_revision TEXT');
-    for(const [name,type] of [['kind',"TEXT NOT NULL DEFAULT 'text'"],['file_id','TEXT'],['media_json','TEXT'],['error_code','TEXT']])
+    for(const [name,type] of [['kind',"TEXT NOT NULL DEFAULT 'text'"],['file_id','TEXT'],['media_json','TEXT'],['error_code','TEXT'],
+      ['closed_at','INTEGER'],['late_at','INTEGER'],['ack_at','INTEGER']])
       if(!this.db.prepare('PRAGMA table_info(outbound)').all().some(c=>c.name===name))
         this.db.exec('ALTER TABLE outbound ADD COLUMN '+name+' '+type);
     this.media=new OutboundMedia(this.db,path.join(path.dirname(filename),'outbound-media'));
     // A crash during sending cannot prove non-delivery. Never retry automatically.
-    this.db.exec("UPDATE outbound SET status='unknown' WHERE status='sending'");
+    this.db.exec(`UPDATE outbound SET status='unknown' WHERE status='sending';
+      CREATE INDEX IF NOT EXISTS pending_late ON outbound(late_at,id)
+        WHERE late_at IS NOT NULL AND ack_at IS NULL;
+      CREATE INDEX IF NOT EXISTS pending_review ON outbound(attempted,id)
+        WHERE status='unknown' AND closed_at IS NULL;
+      CREATE VIEW IF NOT EXISTS send_updates AS
+        SELECT id AS draft_id, kind, late_at AS submitted_at FROM outbound
+        WHERE late_at IS NOT NULL AND ack_at IS NULL;`);
   }
-  close() { this.media.close();this.db.close(); }
+  close() {
+    if (this.closed) return;
+    this.closed=true;
+    this.media.close();
+    this.db.close();
+  }
+  // An exact transport result can arrive after the caller's deadline. This
+  // closure belongs to one claimed attempt. Never infer success from chat text.
+  lateResult(id, message) {
+    if (this.closed) return;
+    try {
+      const messageId = transportId(message);
+      if (!messageId) return;
+      const now = Date.now();
+      this.db.prepare(`UPDATE outbound SET status='submitted', message_id=?, finished=?,
+        late_at=?, error_code=NULL WHERE id=? AND status='unknown' AND message_id IS NULL`)
+        .run(messageId, now, now, id);
+    } catch {
+      console.error(JSON.stringify({event:'late_confirmation_unavailable',draft_id:id}));
+    }
+  }
+  pending() {
+    return {
+      send_updates: this.db.prepare('SELECT * FROM send_updates ORDER BY submitted_at,draft_id LIMIT 10').all(),
+      uncertain_sends: this.db.prepare(`SELECT id AS draft_id, kind, attempted AS attempted_at FROM outbound
+        WHERE status='unknown' AND closed_at IS NULL ORDER BY attempted,id LIMIT 10`).all()
+    };
+  }
+  review(id, action, explicit, instruction) {
+    if (explicit !== true || typeof instruction !== 'string' ||
+        instruction.trim().length < 3 || instruction.length > 2000) fail('explicit_user_instruction_required');
+    const draft = this.get(id);
+    if (action === 'close_unknown' && draft.status === 'unknown') {
+      this.db.prepare("UPDATE outbound SET closed_at=? WHERE id=? AND status='unknown' AND closed_at IS NULL")
+        .run(Date.now(),id);
+    } else if (action === 'acknowledge' && draft.late_at) {
+      this.db.prepare('UPDATE outbound SET ack_at=? WHERE id=? AND late_at IS NOT NULL AND ack_at IS NULL')
+        .run(Date.now(),id);
+    } else fail('review_state_mismatch');
+    return this.get(id);
+  }
+  duplicate(fingerprint, revision) {
+    // Closing a case never resets the original draft or shortens the safety window.
+    return this.db.prepare(`SELECT id FROM outbound WHERE fingerprint=? AND
+      (status='sending' OR (status='unknown' AND closed_at IS NULL) OR
+       (max(created,coalesce(attempted,0),coalesce(late_at,0))>?
+        AND (status!='prepared' OR permission_revision=?)))
+      ORDER BY created DESC LIMIT 1`).get(fingerprint, Date.now()-15*60000, revision);
+  }
   permission(revision) {
     const policy = this.canSend();
     if (policy?.enabled !== true || typeof policy.revision !== 'string') fail('read_only_mode');
@@ -43,6 +99,9 @@ class Outbound {
       recipient_type:GROUP_ID.test(row.recipient)?'group':'individual', kind:row.kind, ...(row.kind==='media'?{caption:row.text,media:JSON.parse(row.media_json)}:{}),
       status:row.status === 'prepared' && row.expires < Date.now() ? 'expired' : revoked ? 'permission_revoked' : row.status,
       expires_at:row.expires, attempted_at:row.attempted, message_id:row.message_id,
+      closed_at:row.closed_at, late_at:row.late_at, acknowledged_at:row.ack_at,
+      ...(row.status==='unknown' ? {review_required:row.closed_at===null,
+        new_request_after:row.closed_at===null ? null : Math.max(row.created,row.attempted||0)+15*60000} : {}),
       error_code:row.error_code||null, delivery_confirmed:false};
   }
   async contact(recipient) {
@@ -74,8 +133,7 @@ class Outbound {
     const {name} = await this.contact(recipient);
     this.permission(revision);
     const fingerprint = createHash('sha256').update(JSON.stringify([recipient,text])).digest('hex');
-    const old = this.db.prepare("SELECT id FROM outbound WHERE fingerprint=? AND (status IN ('sending','unknown') OR (created>? AND (status!='prepared' OR permission_revision=?))) ORDER BY created DESC LIMIT 1")
-      .get(fingerprint, Date.now()-15*60*1000, revision);
+    const old = this.duplicate(fingerprint,revision);
     if (old) return this.get(old.id);
     const id = randomUUID(), now = Date.now();
     this.db.prepare("INSERT INTO outbound(id,recipient,name,text,fingerprint,created,expires,status,permission_revision) VALUES(?,?,?,?,?,?,?,'prepared',?)")
@@ -140,8 +198,7 @@ class Outbound {
       this.permission(revision);
       const fingerprint=createHash('sha256').update(JSON.stringify(
         ['media',recipient,file.sha256,file.filename,file.mime,mode,caption])).digest('hex');
-      const old=this.db.prepare("SELECT id FROM outbound WHERE fingerprint=? AND (status IN ('sending','unknown') OR (created>? AND (status!='prepared' OR permission_revision=?))) ORDER BY created DESC LIMIT 1")
-        .get(fingerprint,Date.now()-15*60000,revision);
+      const old=this.duplicate(fingerprint,revision);
       if(old){if(imported)this.media.cancel(file_id);return this.get(old.id);}
       const id=randomUUID(),now=Date.now(),expires=now+15*60000;
       this.media.retain(file_id,expires);
@@ -184,12 +241,12 @@ class Outbound {
     const claimed = this.db.prepare("UPDATE outbound SET status='sending', requested_by=?, instruction=?, attempted=? WHERE id=? AND status='prepared' AND expires>=?")
       .run(this.actor,instruction,Date.now(),id,Date.now());
     if (claimed.changes !== 1) return this.get(id);
-    let timer;
+    let timer, sending, timedOut=false;
     if(kind==='media')this.mediaBusy=true;
     try {
       // Hold the media slot until the actual transport settles, including after timeout.
       const deadline=Date.now()+this.timeoutMs;
-      const sending=Promise.resolve().then(async()=>{
+      sending=Promise.resolve().then(async()=>{
         if(audioSource){
           const converted=await require('./outbound-audio').normalize(audioSource);audioSource=null;
           if(Date.now()>=deadline)fail('timeout');
@@ -206,19 +263,27 @@ class Outbound {
       if(kind==='media')sending.then(()=>{this.mediaBusy=false;},()=>{this.mediaBusy=false;});
       const message = await Promise.race([
         sending,
-        new Promise((_,reject) => {timer=setTimeout(()=>reject(new Error('timeout')),this.timeoutMs);timer.unref();})]);
-      const messageId = message?.id?._serialized || message?.id?.$1;
+        new Promise((_,reject) => {timer=setTimeout(()=>{
+          timedOut=true;
+          reject(new Error('timeout'));
+        },this.timeoutMs);timer.unref();})]);
+      const messageId = transportId(message);
       if (!messageId) fail('no_acknowledgement');
       this.db.prepare("UPDATE outbound SET status='submitted', message_id=?, finished=? WHERE id=?")
         .run(messageId,Date.now(),id);
     } catch (error) {
       const code=require('./outbound-errors').classify(error);
       this.db.prepare("UPDATE outbound SET status='unknown', finished=?, error_code=? WHERE id=?").run(Date.now(),code,id);
+      if (timedOut) sending.then(message=>this.lateResult(id,message),()=>{});
       // Only bounded categories and our opaque draft ID. Never log upstream messages,
       // payloads, recipients, keys, file paths or URLs.
       console.error(JSON.stringify({event:'outbound_attempt_failed',draft_id:id,kind,code}));
     } finally {clearTimeout(timer);}
     return this.get(id);
   }
+}
+function transportId(message) {
+  const id = message?.id?._serialized || message?.id?.$1;
+  return typeof id === 'string' && id.trim() ? id : null;
 }
 module.exports = {Outbound};

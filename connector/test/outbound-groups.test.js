@@ -96,3 +96,23 @@ test('group unknown result is never resent; lost membership blocks a prepared me
  assert.equal((await f.out.send(d.draft_id,true,'Enviar nota al grupo','media')).status,'unknown');
  await f.out.send(d.draft_id,true,'Enviar nota al grupo','media');assert.equal(calls,1);
 });
+test('late group voice-note ID updates only its original draft once',async t=>{
+ const f=fixture(t),id=upload(f.out,Buffer.from('OggS synthetic'),'audio/ogg','nota.ogg');
+ const request={file_id:id,mode:'voice',user_instruction:'Prepare test'};
+ const d=await f.out.prepareMedia(group,request);
+ f.out.timeoutMs=20;
+ let calls=0;
+ f.client.sendMessage=async()=>{
+  calls++;
+  await new Promise(r=>setTimeout(r,60));
+  return {id:{_serialized:'late-group-voice'}};
+ };
+ assert.equal((await f.out.send(d.draft_id,true,'Send test','media')).status,'unknown');
+ await new Promise(r=>setTimeout(r,80));
+ const same=await f.out.prepareMedia(group,request);
+ assert.equal(same.draft_id,d.draft_id);
+ assert.equal(same.message_id,'late-group-voice');
+ assert.equal(same.status,'submitted');
+ assert.equal(f.out.pending().send_updates.length,1);
+ assert.equal(calls,1);
+});

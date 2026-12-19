@@ -51,6 +51,31 @@ In the MCP process set `WA_WORK_ENABLED=1`, `WA_WORK_STATE_DIR` and
 `WA_WORK_PANEL_URL=http://127.0.0.1:5057`. Work tools start with `whatsapp_work_`.
 Unprefixed `whatsapp_` tools address Personal. Never fall back between accounts.
 
+## Reviewing uncertain sends
+
+1. Check the account and draft ID using `whatsapp_send_status` or
+   `whatsapp_work_send_status`. Never use matching text in chat history as
+   confirmation. A submission ID does not establish delivery or a read receipt.
+2. Open **Avisos de envío** in that account's authenticated panel, or ask the
+   assistant to check `whatsapp_status` or `whatsapp_work_status`. The panel
+   refreshes automatically. Pending late submissions also appear as
+   `send_updates` on the next tool result for the account. Notices contain
+   the draft ID, type and timestamp. They stay available until acknowledged.
+3. Use **Marcar visto** to dismiss a late confirmation. For an unresolved
+   attempt, **Revisar** lets the owner close the case after checking the
+   recipient and accepting that it may have gone out. The original stays
+   `unknown` and cannot be sent again. An ID arriving later still updates it.
+4. In MCP the equivalent tools are `whatsapp_review_send` and
+   `whatsapp_work_review_send`. Both require an explicit owner request
+   for one draft. Choose `acknowledge` for a notice or `close_unknown`
+   for an unresolved attempt. Refresh the client tool list after upgrading.
+
+An open uncertain attempt blocks identical drafts. Closing it preserves the
+15-minute guard from the attempt. After that window, only a separate user
+request can authorize another send using a new draft. Never close a case
+to retry it. A pending media operation retains the media slot until it settles.
+No scheduled task, webhook, outbound alert or automatic retry is enabled.
+
 ## MCP OAuth
 
 Create your own Google OAuth web client. Set the exact redirect to

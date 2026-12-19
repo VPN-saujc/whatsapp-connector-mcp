@@ -1,5 +1,5 @@
 """Shared text draft/send/status contract for both fixed account namespaces."""
-from typing import Annotated
+from typing import Annotated, Literal
 from pydantic import Field
 READ_ONLY = dict(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
@@ -52,3 +52,20 @@ def register_outbound_text(tools, backend):
         unknown means it MAY have sent; never automatically retry. submitted is not delivery proof.
         error_code is a safe diagnostic category, not proof of non-delivery."""
         return await backend.outbound('status',dict(draft_id=draft_id))
+
+    @tools.tool(annotations=dict(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def whatsapp_review_send(
+        draft_id: Annotated[str, Field(pattern=r'^[a-f0-9-]{36}$')],
+        action: Literal['acknowledge', 'close_unknown'],
+        explicit_user_request: bool,
+        user_instruction: Annotated[str, Field(min_length=3, max_length=2000)]) -> dict:
+        """Review ONE attempt only on the owner's direct request. Never sends or retries.
+        Inspect whatsapp_send_status first. Use acknowledge to dismiss a late submission
+        notice. Use close_unknown only after warning that it may have gone out and
+        the owner explicitly asks to close this case. This preserves uncertainty and
+        the 15-minute guard. A future send requires a separate new user request.
+        Never close a case to retry a send. Quote the owner's instruction."""
+        if explicit_user_request is not True or len(user_instruction.strip()) < 3:
+            return {'error': 'explicit_user_instruction_required'}
+        return await backend.outbound('review', dict(draft_id=draft_id, action=action,
+                                     explicit_user_request=True, user_instruction=user_instruction))

@@ -66,9 +66,9 @@ PUPPETEER_SKIP_DOWNLOAD=true npm ci --ignore-scripts --prefix connector
 python3 scripts/check_public.py
 ```
 
-Expected result: the publication self-tests (3), Node connector tests (75),
+Expected result: the publication self-tests (3), Node connector tests (80),
 Python archive/monitor tests (10) and MCP/OAuth/account-separation tests
-(85) all pass — 173 tests in total. `scripts/test.py` creates its own
+(85) all pass — 178 tests in total. `scripts/test.py` creates its own
 temporary `HOME` and state and removes `WA_*`/`GOOGLE_*` variables from the
 environment, and every transport is fake, so no account linking is needed.
 Per [CONTRIBUTING.md](../CONTRIBUTING.md), the two-account integration test
