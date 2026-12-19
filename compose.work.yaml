@@ -1,0 +1,35 @@
+services:
+  personal:
+    ports:
+      - "127.0.0.1:5057:5057"
+  work:
+    image: whatsapp-connector-mcp:local
+    network_mode: service:personal
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 25s
+    restart: unless-stopped
+    environment:
+      WA_HOST: 0.0.0.0
+      WA_PORT: "5057"
+      WA_ACCOUNT_ID: work
+      WA_STATE_DIR: /state/work
+      WA_DISABLE_CHROMIUM_SANDBOX: ${WA_DISABLE_CHROMIUM_SANDBOX:-0}
+    volumes:
+      - work:/state/work
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5057/api/status').then(r=>process.exit(r.status===401?0:1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+  mcp:
+    depends_on: [work]
+    environment:
+      WA_WORK_ENABLED: "1"
+      WA_WORK_STATE_DIR: /state/work
+    volumes:
+      - work:/state/work:ro
+
+volumes:
+  work:

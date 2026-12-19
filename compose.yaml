@@ -1,0 +1,56 @@
+x-service: &service
+  image: whatsapp-connector-mcp:local
+  init: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 25s
+  restart: unless-stopped
+
+services:
+  personal:
+    <<: *service
+    build: .
+    environment:
+      WA_HOST: 0.0.0.0
+      WA_PORT: "5056"
+      WA_ACCOUNT_ID: personal
+      WA_STATE_DIR: /state/personal
+      WA_DISABLE_CHROMIUM_SANDBOX: ${WA_DISABLE_CHROMIUM_SANDBOX:-0}
+    volumes:
+      - personal:/state/personal
+    ports:
+      - "127.0.0.1:5056:5056"
+      - "127.0.0.1:4052:4053"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.WA_PORT+'/api/status').then(r=>process.exit(r.status===401?0:1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+
+  mcp:
+    <<: *service
+    profiles: [mcp]
+    network_mode: service:personal
+    command: ["python", "mcp/server.py"]
+    environment:
+      WA_STATE_DIR: /state/personal
+      WA_MCP_CONFIG: /state/mcp/config.json
+      WA_MCP_AUTH_DIR: /state/mcp/auth
+      WA_MCP_ORIGIN: ${WA_MCP_ORIGIN:-}
+      WA_OWNER_EMAIL: ${WA_OWNER_EMAIL:-}
+      WA_MCP_CLIENTS: ${WA_MCP_CLIENTS:-chatgpt}
+    volumes:
+      - personal:/state/personal:ro
+      - oauth:/state/mcp
+
+  # Keep the adapter's mandatory loopback binding and OAuth checks intact.
+  relay:
+    <<: *service
+    profiles: [mcp]
+    network_mode: service:personal
+    depends_on: [mcp]
+    command: ["socat", "TCP4-LISTEN:4053,reuseaddr,fork", "TCP4:127.0.0.1:4052"]
+
+volumes:
+  personal:
+  oauth:

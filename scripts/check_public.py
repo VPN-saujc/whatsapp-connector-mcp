@@ -16,7 +16,7 @@ FORBIDDEN_PARTS = {'node_modules','.venv','venv','__pycache__','.git','auth','se
                    '.wwebjs_auth','.wwebjs_cache','web-cache'}
 FORBIDDEN_NAMES = {'config.json','secrets.json','access-key','media-worker-key','media-known-hosts'}
 ALLOWED_SUFFIXES = {'.py','.js','.json','.html','.css','.md','.txt','.lock','.yml','.yaml','.example'}
-SPECIAL = {'.gitignore','.gitattributes','.env.example','.githooks/pre-commit','.github/CODEOWNERS'}
+SPECIAL = {'Dockerfile','.dockerignore','.gitignore','.gitattributes','.env.example','.githooks/pre-commit','.github/CODEOWNERS'}
 RULES = {
     'private key': re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),
     'GitHub token': re.compile(r'\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bgithub_pat_[A-Za-z0-9_]{40,}\b'),
