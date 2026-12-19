@@ -34,14 +34,20 @@ def identify(result, account_id, label):
 
 
 class ScopedTools:
-    def __init__(self, mcp, account_id, label, prefix='whatsapp_'):
+    def __init__(self, mcp, account_id, label, prefix='whatsapp_', *, backend=None):
         self.mcp, self.account_id, self.label, self.prefix = mcp, account_id, label, prefix
+        self.updates = getattr(backend, 'pending_updates', None)
 
     def tool(self, **options):
         def decorate(function):
             @wraps(function)
             async def scoped(*args, **kwargs):
-                return identify(await function(*args, **kwargs), self.account_id, self.label)
+                result = identify(await function(*args, **kwargs), self.account_id, self.label)
+                if self.updates and isinstance(result, dict) and 'send_updates' not in result:
+                    updates = await asyncio.to_thread(self.updates)
+                    if updates:
+                        result['send_updates'] = updates
+                return result
             name = function.__name__.replace('whatsapp_', self.prefix, 1)
             description = (function.__doc__ or '').replace('whatsapp_', self.prefix)
             description = f'ACCOUNT: {self.label} ({self.account_id}) ONLY. ' + description
@@ -59,11 +65,11 @@ def register_accounts(mcp, personal, work, files):
                              identify(b, 'work', 'Work')],
                 'rule': 'Select the account explicitly; never mix histories or use another account on failure.'}
 
-    tools = ScopedTools(mcp, 'work', 'Work', 'whatsapp_work_')
+    tools = ScopedTools(mcp, 'work', 'Work', 'whatsapp_work_', backend=work)
 
     @tools.tool(annotations=READ)
     async def whatsapp_status() -> dict:
-        """Check only Work connection, without QR or credentials. Not live message evidence."""
+        """Check Work connection and pending send reviews without QR or credentials. Not a live chat check."""
         return await work.status()
 
     @tools.tool(annotations=READ)

@@ -1,11 +1,12 @@
 """Independent, owner-only WhatsApp MCP. Reuses the existing read/archive CLI."""
 import asyncio
-from contextlib import asynccontextmanager, contextmanager, suppress
+from contextlib import asynccontextmanager, closing, contextmanager, suppress
 import http.cookiejar
 import json
 import logging
 import os
 from pathlib import Path
+import sqlite3
 import sys
 from typing import Annotated
 import urllib.request
@@ -59,6 +60,10 @@ honor any platform approval. Never bypass denied permissions or send through alt
 No broadcasts, bulk or automatic replies. Media uses the separate tools below. A prepared draft is NOT sent.
 After timeout/unknown inspect send_status and recent messages; NEVER retry with a new draft
 or claim non-delivery. submitted means WhatsApp returned an ID, not confirmed delivery/read.
+Report new send_updates to the owner with the correct account and draft ID. These are late
+submissions, not delivery receipts. Do not repeat a notice already reported in this chat.
+Only dismiss a notice or close an uncertain send on the owner's separate explicit request.
+Closing never authorizes a resend. Do not use text matches as proof of submission.
 The server validates scope and deduplicates; it cannot authenticate a quoted user instruction.
 GROUPS: Prefer the explicit whatsapp_prepare_group_text, whatsapp_prepare_group_media
 and whatsapp_send_group tools for group recipients. They use the same permissions,
@@ -198,8 +203,23 @@ class Backend:
             return panel_session()
         return panel_session(self.base, self.root)
 
+    def pending_updates(self):
+        # The adapter already has read-only account state. Avoid an extra panel
+        # login, background poller or network round trip for every tool call.
+        path = self.root / 'outbound.sqlite'
+        try:
+            if not path.is_file():
+                return []
+            with closing(sqlite3.connect(path.absolute().as_uri() + '?mode=ro', uri=True, timeout=0.05)) as db:
+                db.row_factory = sqlite3.Row
+                return [dict(row) for row in db.execute(
+                    'SELECT draft_id,kind,submitted_at FROM send_updates ORDER BY submitted_at,draft_id LIMIT 10')]
+        except (OSError, sqlite3.Error):
+            # A legacy connector or busy database must not mask an actual send result.
+            return []
+
     async def outbound(self, action, payload):
-        if action not in ('resolve', 'prepare', 'send', 'status', 'media-upload', 'prepare-media', 'send-media'):
+        if action not in ('resolve', 'prepare', 'send', 'status', 'review', 'media-upload', 'prepare-media', 'send-media'):
             raise ValueError('Unsupported outbound operation')
         def call():
             with self.session() as (opener, headers):
@@ -284,7 +304,8 @@ class Backend:
                 with opener.open(capability_request, timeout=10) as response:
                     capabilities = json.load(response)
             return {**{k: state.get(k) for k in ('status', 'connectedAt', 'lastVerifiedAt', 'messages', 'lastMessage')},
-                    'outbound_media': capabilities}
+                    'outbound_media': capabilities, 'send_updates': state.get('send_updates', []),
+                    'uncertain_sends': state.get('uncertain_sends', [])}
         try:
             result = await asyncio.to_thread(read)
             result['coverage'] = 'Connection status only; use a live query to verify messages.'
@@ -299,10 +320,10 @@ def create_server(backend, auth, bridge=None, work=None, work_files=None):
         middleware=[AuthMiddleware(auth=lambda ctx: bool(ctx.token and owner_claims(ctx.token.claims)))],
         strict_input_validation=True, mask_error_details=True, tasks=False)
 
-    tools = ScopedTools(mcp, 'personal', 'Personal')
+    tools = ScopedTools(mcp, 'personal', 'Personal', backend=backend)
     @tools.tool(annotations=READ_ONLY)
     async def whatsapp_status() -> dict:
-        """Check connector status without exposing session/QR. Does not prove message freshness."""
+        """Check connection and pending send reviews without exposing session/QR. Not a live chat check."""
         return await backend.status()
 
     @tools.tool(annotations=READ_ONLY)

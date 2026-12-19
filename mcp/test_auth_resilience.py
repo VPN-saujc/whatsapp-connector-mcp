@@ -81,7 +81,7 @@ class StabilityTests(IsolatedAsyncioTestCase):
     async def test_valid_owner(self):
         response=await self.call()
         self.assertEqual(response.status_code,200)
-        self.assertEqual(len(response.json()['result']['tools']),21)
+        self.assertEqual(len(response.json()['result']['tools']),22)
         self.assertIsNone(attempt.get())
 
     async def test_transient_timeout_is_503_without_auth_challenge(self):

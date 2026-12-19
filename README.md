@@ -66,9 +66,16 @@ Two identical replies in the chat cannot confirm which one went out.
 - **`submitted`** means the connector saved a WhatsApp message ID. This can
   happen even if the assistant missed the response. Delivery and read receipts
   are separate.
-- **`unknown`** means the message may have gone out. A late response can leave
-  the draft in this state. Tell the user about the uncertainty and avoid
-  resending. The connector keeps the record and sends no automatic follow-up.
+- **`unknown`** means the message may have gone out. Avoid resending it.
+  If the original operation returns an ID after the deadline, the connector
+  updates that exact draft and records a notice. A lost response or restart
+  without the ID can leave the outcome uncertain.
+
+The signed-in panel shows late confirmations automatically. The assistant
+receives pending notices on its next tool call for that account. This works
+without sending another WhatsApp message. A stateless MCP server cannot
+wake an idle chat. See [reviewing uncertain sends](docs/SETUP.md#reviewing-uncertain-sends)
+for dismissing notices or closing a case without replaying it.
 
 ## Scope and privacy
 

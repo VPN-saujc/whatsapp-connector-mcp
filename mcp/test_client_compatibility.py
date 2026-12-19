@@ -171,7 +171,7 @@ class ClientCompatibilityTests(IsolatedAsyncioTestCase):
                 self.assertEqual(initialized.status_code, 200)
                 self.assertIn('serverInfo', initialized.json()['result'])
                 catalog = (await self.rpc(tokens['access_token'])).json()['result']['tools']
-                self.assertEqual(len(catalog), 21)
+                self.assertEqual(len(catalog), 22)
                 status = await self.rpc(tokens['access_token'], 'tools/call',
                     {'name': 'whatsapp_status', 'arguments': {}})
                 self.assertIn('synthetic', status.text)

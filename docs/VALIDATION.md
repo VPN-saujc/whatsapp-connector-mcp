@@ -1,5 +1,22 @@
 # Validación y alcance
 
+## Confirmaciones tardías · 19 de diciembre de 2026
+
+En Docker sin red pasaron 178 pruebas sintéticas, incluidas 80 del conector,
+85 de MCP y cuentas, 10 de archivo y monitor y 3 de publicación. Se verificó
+que un identificador tardío actualiza el borrador original sin repetir el envío,
+incluso para multimedia y notas de voz en grupos. También se probaron el cierre
+explícito, la protección de 15 minutos y la separación de avisos por cuenta.
+
+Con una base sintética de la versión anterior se comprobó la migración, la
+lectura del MCP con el volumen de solo lectura y la persistencia al reiniciar.
+El panel se probó con Chromium aislado a 1190 y 355 píxeles, con la excepción
+de sandbox descrita en la [guía de Docker](DOCKER.md). La prueba cubrió la
+aparición automática, cancelación, cierre y marcado de avisos como vistos.
+No se vincularon cuentas reales ni se comprobó un cliente alojado en vivo.
+
+## Validación anterior
+
 11 de diciembre de 2026, Guatemala (UTC-6).
 
 El repositorio público usa AGPL-3.0-only y dispone de controles de colaboración,

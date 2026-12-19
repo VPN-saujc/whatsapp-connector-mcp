@@ -88,7 +88,7 @@ class AsyncTests(IsolatedAsyncioTestCase):
                 headers['Authorization'] = 'Bearer '+owner
                 r = await c.post('/whatsapp', json=msg, headers=headers)
                 tools = r.json()['result']['tools']
-                self.assertEqual(len(tools), 21)
+                self.assertEqual(len(tools), 22)
                 catalog = {t['name']:t for t in tools}
                 send = catalog['whatsapp_send_text']['annotations']
                 self.assertFalse(send['readOnlyHint'])

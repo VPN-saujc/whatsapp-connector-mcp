@@ -66,6 +66,11 @@ test('dashboard guards QR/search/actions, validates origin, and supports session
   assert.equal(health.status, 'idle');
   assert.ok(health.memory.heapUsed > 0);
   assert.deepEqual(health.authCache, {sessions:1,temporarySessions:0,attempts:0});
+  let reviews=0;
+  outbound.review=()=>{reviews++;return {status:'unknown'};};
+  assert.equal((await request('/api/outbound/review',{method:'POST',body:'{}'})).status,401);
+  assert.equal((await authed('/api/outbound/review',{method:'POST',body:'{}',headers:{Origin:'http://evil.test'}})).status,403);
+  assert.equal(reviews,0);
   assert.equal((await authed('/api/outbound/send',{method:'POST',body:'{}',headers:{Origin:'http://evil.test'}})).status,403);
   assert.equal(sends,0);
   assert.equal((await authed('/api/outbound/prepare',{method:'POST',body:'{}'})).status,200);

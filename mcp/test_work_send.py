@@ -18,7 +18,7 @@ class WorkSendTests(IsolatedAsyncioTestCase):
     for label in ('personal','work'):
      root=Path(directory)/label;root.mkdir();roots.append(root)
      (root/'access-key').write_text('synthetic-key')
-     p=subprocess.Popen([node,str(Path(connector)/'test/outbound-http-fixture.js'),str(root)],
+     p=subprocess.Popen([node,str(Path(connector)/'test/outbound-http-fixture.js'),str(root),'delayed-fixture'],
        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True);processes.append(p)
      port=await asyncio.wait_for(asyncio.to_thread(p.stdout.readline),15)
      self.assertTrue(port.strip().isdigit())
@@ -44,7 +44,7 @@ class WorkSendTests(IsolatedAsyncioTestCase):
        self.assertEqual(resolved['account_id'],account)
        self.assertFalse(resolved['sent']);self.assertFalse(resolved['prepared'])
       self.assertTrue(all(not (root/'calls.json').exists() for root in roots))
-      for suffix in ('prepare_text','send_text','send_status','upload_media','prepare_media','send_media','prepare_group_text','prepare_group_media','send_group'):
+      for suffix in ('prepare_text','send_text','send_status','review_send','upload_media','prepare_media','send_media','prepare_group_text','prepare_group_media','send_group'):
        personal=catalog['whatsapp_'+suffix];work_tool=catalog['whatsapp_work_'+suffix]
        self.assertEqual(personal['inputSchema'],work_tool['inputSchema'])
        self.assertEqual(personal['annotations'],work_tool['annotations'])
@@ -75,10 +75,40 @@ class WorkSendTests(IsolatedAsyncioTestCase):
       self.assertEqual((await call('whatsapp_work_send_group',dict(send,draft_id=group['draft_id'])))['status'],'submitted')
       self.assertEqual(json.loads((roots[1]/'calls.json').read_text())['calls'],2)
       self.assertFalse((roots[0]/'calls.json').exists())
+      self.assertFalse(catalog['whatsapp_work_review_send']['annotations']['readOnlyHint'])
+      recipient='15555550123@c.us'
+      late=await call('whatsapp_work_prepare_text',dict(recipient=recipient,text='late submission'))
+      sent=await call('whatsapp_work_send_text',dict(send,draft_id=late['draft_id']))
+      self.assertEqual(sent['status'],'unknown')
+      for _ in range(40):
+       await asyncio.sleep(0.05)
+       result=await call('whatsapp_work_resolve_recipient',{'chat_id':'135777000000001@lid'})
+       if result.get('send_updates'):break
+      notice=result['send_updates'][0]
+      self.assertEqual(set(notice),{'draft_id','kind','submitted_at'})
+      self.assertEqual(notice['draft_id'],late['draft_id'])
+      self.assertEqual(result['account_id'],'work')
+      self.assertFalse((await call('whatsapp_status',{})).get('send_updates'))
+      self.assertEqual((await call('whatsapp_work_status',{}))['send_updates'],[notice])
+      review=dict(draft_id=late['draft_id'],action='acknowledge',explicit_user_request=True,user_instruction='Dismiss this notice')
+      self.assertEqual((await call('whatsapp_review_send',review))['error'],'draft_not_found')
+      denied=await call('whatsapp_work_review_send',dict(review,explicit_user_request=False))
+      self.assertEqual(denied['error'],'explicit_user_instruction_required')
+      self.assertEqual((await call('whatsapp_work_review_send',review))['status'],'submitted')
+      self.assertFalse((await call('whatsapp_work_status',{}))['send_updates'])
+      missing=await call('whatsapp_work_prepare_text',dict(recipient=recipient,text='missing ID'))
+      unknown=await call('whatsapp_work_send_text',dict(send,draft_id=missing['draft_id']))
+      self.assertTrue(unknown['review_required'])
+      close=dict(review,action='close_unknown',draft_id=missing['draft_id'],user_instruction='Close without resending')
+      closed=await call('whatsapp_work_review_send',close)
+      self.assertFalse(closed['review_required'])
+      self.assertEqual(closed['status'],'unknown')
+      self.assertFalse((await call('whatsapp_work_status',{}))['uncertain_sends'])
+      self.assertFalse((roots[0]/'calls.json').exists())
       headers['Authorization']='Bearer invalid'
       r=await c.post('/whatsapp',headers=headers,json={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'whatsapp_work_send_media','arguments':send}})
       self.assertEqual(r.status_code,401)
-      self.assertEqual(json.loads((roots[1]/'calls.json').read_text())['calls'],2)
+      self.assertEqual(json.loads((roots[1]/'calls.json').read_text())['calls'],4)
    finally:
     for p in processes:
      p.terminate()

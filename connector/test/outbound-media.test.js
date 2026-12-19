@@ -120,7 +120,10 @@ test('timeout retains unknown and holds memory slot until the underlying operati
  assert.equal((await prepare(f.out,upload(f.out))).draft_id,d.draft_id);
  await f.out.send(d.draft_id,true,'Mandalo','media');assert.equal(f.calls.length,1);
  resolve({id:{_serialized:'late'}});await new Promise(r=>setImmediate(r));
- assert.equal(f.out.get(d.draft_id).status,'unknown');assert.equal(f.out.mediaBusy,false);
+ assert.equal(f.out.get(d.draft_id).status,'submitted');assert.equal(f.out.mediaBusy,false);
+ assert.equal(f.out.get(d.draft_id).message_id,'late');
+ assert.equal(f.out.pending().send_updates[0].draft_id,d.draft_id);
+ await f.out.send(d.draft_id,true,'Mandalo','media');assert.equal(f.calls.length,1);
 });
 test('archive copies original bytes; rejects revoked originals and never uses previews',async t=>{
  const f=setup(t);const source=path.join(f.dir,'archive.png');fs.writeFileSync(source,png);

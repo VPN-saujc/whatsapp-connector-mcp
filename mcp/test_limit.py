@@ -16,7 +16,7 @@ class LimitTests(IsolatedAsyncioTestCase):
                 headers={'Accept':'application/json, text/event-stream','Authorization':'Bearer test-owner'}
                 r=await c.post('/whatsapp',headers=headers,json={'jsonrpc':'2.0','id':1,'method':'tools/list'})
                 tools={t['name']:t for t in r.json()['result']['tools']}
-                self.assertEqual(len(tools),21)
+                self.assertEqual(len(tools),22)
                 self.assertEqual(tools['whatsapp_read_file']['inputSchema']['properties']['offset']['maximum'],104857600)
                 self.assertIn('100 MiB',tools['whatsapp_download_file']['description'])
                 with patch('mcp_files.FilesBackend.request',new_callable=AsyncMock,return_value={'data':'','eof':True}) as request:

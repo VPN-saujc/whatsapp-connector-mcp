@@ -36,6 +36,24 @@ Preparation is not sending. A returned WhatsApp ID means submitted, not delivere
 An uncertain result requires status/live inspection of the same draft; no automatic
 recreation, retry through another account or fallback to desktop automation.
 
+A timed-out transport keeps a completion handler bound to its immutable draft.
+Only the original operation returning a message ID can convert that unknown
+attempt to submitted. If the process exits first, the promise is gone. The
+connector never reconstructs an acknowledgment from a chat search. Closing
+an uncertain case and acknowledging a notice are independent, idempotent
+metadata changes. Neither can move a draft back to prepared.
+
+The submission and late notice are persisted in one SQLite update. Each
+connector adds nullable review timestamps and partial indexes at startup.
+The panel reads its own queue. The MCP adapter reads the account's
+`send_updates` view in read-only mode without an extra login or polling task.
+Each response exposes at most ten pending confirmations, oldest first.
+Acknowledgment removes a notice from the shared account queue. An unavailable
+view does not interrupt the original tool result. Status remains available
+through the authenticated connector. Before upgrading, back up stopped volumes
+privately. Roll back application files only, retaining the current ledger.
+Older versions ignore the new fields and may continue blocking closed cases.
+
 Retention preserves references but can retire unpinned originals after 90 days since
 access if a suitable representation exists. Listing does not renew retention. Preview
 and transcription may need the separately configured worker; no private default worker

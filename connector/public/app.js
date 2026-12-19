@@ -16,7 +16,10 @@ const states = {
   error: ['Sin conexión', 'La conexión necesita atención', 'Estamos reintentando. Podés volver a intentarlo desde aquí.', 'Reintentar', '↻']
 };
 function error(message) { $('error').textContent = message; $('error').hidden = !message; }
-function showLogin() { $('login').hidden = false; $('dashboard').hidden = true; clearTimeout(polling); }
+function showLogin() {
+  $('login').hidden = false; $('dashboard').hidden = true; clearTimeout(polling);
+  renderNotices({});
+}
 async function api(url, body, timeout = 12000) {
   const res = await fetch(url, { method: body === undefined ? 'GET' : 'POST', cache: 'no-store',
     signal: AbortSignal.timeout(timeout), headers: { 'Content-Type': 'application/json', 'X-SOS-Request': '1' },
@@ -26,7 +29,59 @@ async function api(url, body, timeout = 12000) {
   if (!res.ok) throw new Error(data.error || 'No se pudo completar la operación.');
   return data;
 }
+let noticeKey;
+function renderNotices(state) {
+  const late = state.send_updates || [], pending = state.uncertain_sends || [];
+  const account = state.account_id === 'work' ? 'Trabajo' : 'Personal';
+  const key = JSON.stringify([account,late,pending]);
+  if (noticeKey === key) return;
+  noticeKey = key;
+  const list = $('sendNotices');
+  const focused = list.contains(document.activeElement);
+  $('sendReview').hidden = !late.length && !pending.length;
+  $('reviewTitle').textContent = 'Avisos de envío · ' + account;
+  list.replaceChildren();
+  for (const item of [...late,...pending]) {
+    const confirmed = Boolean(item.submitted_at);
+    const row = document.createElement('div');
+    const description = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = confirmed ? 'WhatsApp devolvió un ID de mensaje' : 'Envío sin confirmar';
+    const detail = document.createElement('div');
+    detail.textContent = (item.kind === 'media' ? 'Archivo' : 'Texto') + ' · ' +
+      formatDate(item.submitted_at || item.attempted_at) + ' · ' + item.draft_id.slice(0,8) +
+      (confirmed ? ' · Entrega sin verificar' : ' · Podría haberse enviado');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = confirmed ? 'Marcar visto' : 'Revisar';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        if (!confirmed) {
+          const current = await api('/api/outbound/status', {draft_id:item.draft_id});
+          if (current.status !== 'unknown' || current.closed_at) return;
+          if (!window.confirm(account + ' · ' + current.recipient +
+            '\nEste mensaje podría haberse enviado. Cerrar el caso conserva la incertidumbre y no reenvía nada.' +
+            '\nDespués de 15 minutos desde el intento, otro envío idéntico requerirá una nueva solicitud. ¿Cerrar el caso?')) return;
+        }
+        await api('/api/outbound/review', {draft_id:item.draft_id,
+          action:confirmed ? 'acknowledge' : 'close_unknown', explicit_user_request:true,
+          user_instruction:confirmed ? 'Marcar aviso visto' : 'Cerrar caso sin reenviar'});
+      } catch {
+        window.alert('No se pudo actualizar el aviso. Revisá el estado del envío.');
+      } finally {
+        button.disabled = false;
+        await poll();
+      }
+    });
+    description.append(title,detail);
+    row.append(description,button);
+    list.append(row);
+  }
+  if (focused) ($('sendReview').hidden ? $('logout') : $('reviewTitle')).focus();
+}
 function render(s) {
+  renderNotices(s);
   connectionStatus = s.status;
   const config = states[s.status] || states.error;
   $('badge').textContent = config[0];
