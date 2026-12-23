@@ -67,6 +67,8 @@ function createApp({ connection, store, media, outbound, key, host, port }) {
     if (!outbound) return res.status(503).json({error:'outbound_unavailable'});
     try {
       const b = req.body || {};
+      if(['group-prepare','group-create','group-status'].includes(req.params.action))
+        return res.json(await require('./group-create').handle(outbound,req.params.action,b));
       if(req.params.action==='resolve')return res.json(await require('./resolve-recipient').resolveRecipient(outbound,b.chat_id));
       if(req.params.action==='capabilities')return res.json(outbound.capabilities());
       if(req.params.action==='media-upload')return res.json(outbound.upload(b));

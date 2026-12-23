@@ -11,6 +11,13 @@ const connection={state:{status:'connected'},snapshot:()=>({status:'connected'})
  getChatById:async id=>({id:{_serialized:id},isGroup:true,name:'Synthetic group',isReadOnly:false,
  groupMetadata:{announce:false},participants:[{id:{_serialized:'15555550123@c.us'},isAdmin:false}]}),
  getContactById:async id=>({id:{_serialized:id},isMyContact:true,isWAContact:true,name:'Synthetic'}),
+ createGroup:async(title,ids,options)=>{
+  if(title!=='Test group'||ids.join(',')!=='15555550125@c.us,15555550126@c.us'||options.autoSendInviteV4!==false)
+   throw Error('synthetic_contract_mismatch');
+  fs.appendFileSync(path.join(dir,'groups.log'),'one\n');
+  return {gid:{_serialized:'120363123456789012@g.us'},
+   participants:{[ids[0]]:{statusCode:200},[ids[1]]:{statusCode:403}}};
+ },
  sendMessage:async(to,media,options)=>{
   const validMedia=typeof media==='string'||(media.mimetype==='audio/ogg'&&options.sendAudioAsVoice)||(media.mimetype==='application/pdf'&&options.sendMediaAsDocument);
   if(!['15555550123@c.us','120363123456789012@g.us'].includes(to)||!validMedia)throw Error('synthetic_contract_mismatch');

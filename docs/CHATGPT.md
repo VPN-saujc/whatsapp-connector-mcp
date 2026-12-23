@@ -56,6 +56,32 @@ New files require genuine bytes from a client file/code tool; never invent base6
 If the client cannot provide the bytes, report that limitation. Archived attachments
 can be selected by exact message ID. The server's outgoing limit is 20 MiB.
 
+## Create a group
+
+> On Work, preview a group called “Launch team” with my saved contacts Alex and Jo.
+> Show me the members without creating the group.
+
+Check the selected account, title and every contact. Resolve ambiguous names before
+proceeding. Creating a group can notify participants and expose their numbers to
+each other. A preview alone never authorizes creation.
+
+| Step | Personal tool | Work tool |
+|---|---|---|
+| Preview | `whatsapp_prepare_group_creation` | `whatsapp_work_prepare_group_creation` |
+| Create | `whatsapp_create_group` | `whatsapp_work_create_group` |
+| Check | `whatsapp_group_creation_status` | `whatsapp_work_group_creation_status` |
+
+1. Enable sending for the intended account. Prepare with a title of 1–100 characters
+   and distinct saved WhatsApp contacts as exact `@c.us` IDs. Omit yourself.
+2. Only after a direct request to create this exact group, use the same account's
+   `draft_id` within 15 minutes, `explicit_user_request=true` and the user's instruction.
+3. Check for `created` and a `group_id`. Check each member in `results` separately.
+   `private_invite_required` means the person was not added and no invitation was sent.
+
+If creation times out, check the original draft and recent groups on that account.
+The connector reuses the original attempt for the same title and members, in any
+order. Never retry an uncertain creation under a different name or account.
+
 ## Refresh and troubleshooting
 
 After updating **your test server**, open its connection and select **Refresh**;

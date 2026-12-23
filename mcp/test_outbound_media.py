@@ -18,7 +18,7 @@ class MediaToolsTests(IsolatedAsyncioTestCase):
                     return await client.post('/whatsapp',headers=headers,json={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':name,'arguments':args}})
                 r=await client.post('/whatsapp',headers=headers,json={'jsonrpc':'2.0','id':1,'method':'tools/list'})
                 catalog={t['name']:t for t in r.json()['result']['tools']}
-                self.assertEqual(len(catalog),22)
+                self.assertEqual(len(catalog),25)
                 for n in ['whatsapp_upload_media','whatsapp_prepare_media']:
                     self.assertFalse(catalog[n]['annotations']['openWorldHint'])
                     self.assertFalse(catalog[n]['annotations']['destructiveHint'])

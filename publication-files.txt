@@ -10,6 +10,7 @@
 .github/pull_request_template.md
 .github/workflows/check.yml
 .gitignore
+CHANGELOG.md
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
 Dockerfile
@@ -26,6 +27,7 @@ connector/connection.js
 connector/conversation.py
 connector/documents.py
 connector/download-media.js
+connector/group-create.js
 connector/health-monitor.py
 connector/health.js
 connector/live.js
@@ -54,6 +56,7 @@ connector/test/compatibility.test.js
 connector/test/connection.test.js
 connector/test/download-media.test.js
 connector/test/files.test.js
+connector/test/group-create.test.js
 connector/test/health.test.js
 connector/test/limit.test.js
 connector/test/live.test.js
