@@ -104,7 +104,7 @@ class Outbound {
         new_request_after:row.closed_at===null ? null : Math.max(row.created,row.attempted||0)+15*60000} : {}),
       error_code:row.error_code||null, delivery_confirmed:false};
   }
-  async contact(recipient) {
+  async contact(recipient, {forGroupCreation=false} = {}) {
     if (typeof recipient !== 'string' || !RECIPIENT_ID.test(recipient)) fail('recipient_id_required');
     const c = this.connection;
     if (c.state.status !== 'connected' || !c.client) fail('not_connected');
@@ -121,7 +121,8 @@ class Outbound {
     const contact = await Promise.race([client.getContactById(recipient),new Promise((_,reject)=>{
       timer=setTimeout(()=>reject(new Error('contact_timeout')),10000); timer.unref();
     })]).finally(()=>clearTimeout(timer));
-    if (!contact || contact.isGroup || contact.isMe || !contact.isMyContact || !contact.isWAContact)
+    if (!contact || contact.isGroup || contact.isMe || !contact.isMyContact || !contact.isWAContact ||
+        (forGroupCreation && contact.isBlocked))
       fail('saved_individual_contact_required');
     if ((contact.id?._serialized || contact.id?.$1) !== recipient) fail('recipient_mismatch');
     if (c.state.status !== 'connected' || c.client !== client) fail('connection_changed');

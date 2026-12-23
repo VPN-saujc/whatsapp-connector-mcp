@@ -44,6 +44,9 @@ hosting a modified version.
 
 ## Features
 
+**New in 1.1.0** · [Create WhatsApp groups](docs/CHATGPT.md#create-a-group) on Personal
+or Work and check who joined. [Changelog](CHANGELOG.md)
+
 - Live conversation/context/activity queries with freshness and coverage information.
 - SQLite FTS archive, revocation handling, bounded media downloads and retention.
 - Verified recipient resolution, including WhatsApp privacy IDs (`@lid`).

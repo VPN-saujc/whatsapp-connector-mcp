@@ -171,7 +171,11 @@ class ClientCompatibilityTests(IsolatedAsyncioTestCase):
                 self.assertEqual(initialized.status_code, 200)
                 self.assertIn('serverInfo', initialized.json()['result'])
                 catalog = (await self.rpc(tokens['access_token'])).json()['result']['tools']
-                self.assertEqual(len(catalog), 22)
+                self.assertEqual(len(catalog), 25)
+                by_name = {tool['name']: tool for tool in catalog}
+                self.assertIn('whatsapp_prepare_group_creation', by_name)
+                self.assertTrue(by_name['whatsapp_create_group']['annotations']['destructiveHint'])
+                self.assertTrue(by_name['whatsapp_group_creation_status']['annotations']['readOnlyHint'])
                 status = await self.rpc(tokens['access_token'], 'tools/call',
                     {'name': 'whatsapp_status', 'arguments': {}})
                 self.assertIn('synthetic', status.text)
